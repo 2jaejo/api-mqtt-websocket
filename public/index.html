@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>MQTT Monitor</title>
+  <style>
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      border: 2px solid #ddd;
+      border-radius: 12px;
+      padding: 14px;
+      background: #ffffff;
+      transition: border-color 0.5s ease, box-shadow 0.5s ease;
+    }
+
+    .card.highlight {
+      border-color: #1677ff;
+      box-shadow: 0 0 15px rgba(22,119,255,0.6);
+    }
+
+    .card-title {
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .data-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      row-gap: 6px;
+    }
+
+    .key {
+      color: #666;
+      font-weight: 600;
+    }
+
+    .value {
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <h1>실시간 데이터</h1>
+  <div id="log" class="card-grid"></div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function(){
+
+      const log = document.getElementById('log');
+      const ws = new WebSocket(`ws://${location.hostname}:8171`);
+
+      const cache = {};
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        const id = data.sensor_id;
+        if (!id) return;
+
+        let card = document.getElementById(`card-${id}`);
+
+        // 카드 없으면 생성
+        if (!card) {
+          card = document.createElement('div');
+          card.className = 'card';
+          card.id = `card-${id}`;
+
+          const title = document.createElement('div');
+          title.className = 'card-title';
+          title.textContent = `Sensor : ${id}`;
+
+          const grid = document.createElement('div');
+          grid.className = 'data-grid';
+
+          card.appendChild(title);
+          card.appendChild(grid);
+          log.appendChild(card);
+        }
+
+        const grid = card.querySelector('.data-grid');
+
+        const changed = JSON.stringify(cache[id]) !== JSON.stringify(data);
+
+        // 내용 갱신
+        grid.innerHTML = '';
+        for (const key in data) {
+          if (key === 'sensor_id') continue;
+
+          const k = document.createElement('div');
+          k.className = 'key';
+          k.textContent = key;
+
+          const v = document.createElement('div');
+          v.className = 'value';
+          v.textContent = data[key];
+
+          grid.appendChild(k);
+          grid.appendChild(v);
+        }
+
+        if (changed) {
+          card.classList.add('highlight');
+          setTimeout(() => card.classList.remove('highlight'), 1000);
+        }
+
+        cache[id] = data;
+      };
+    });
+  </script>
+</body>
+</html>
